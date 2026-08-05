@@ -92,6 +92,28 @@ export function mergeConfigs(configs: Partial<Configs>[]): Configs {
     return merged;
 }
 
+export function getUpdateMessage(
+    previousVersion: string | undefined,
+    currentVersion: string | undefined,
+    updateMessages: { [version: string]: string },
+): string | undefined {
+    if (previousVersion === currentVersion) {
+        return undefined;
+    }
+
+    // Only show a message if the new version has one and it differs from the
+    // previous version's message (identical texts, e.g. pre-release vs release, stay silent)
+    if (
+        currentVersion &&
+        updateMessages[currentVersion] &&
+        (previousVersion === undefined || updateMessages[currentVersion] !== updateMessages[previousVersion])
+    ) {
+        return updateMessages[currentVersion];
+    }
+
+    return undefined;
+}
+
 export function parseConfig(content: string): Partial<Configs> {
     // Hjson can handle/ignore comments within the json file
     const config: Configs = Hjson.parse(content);

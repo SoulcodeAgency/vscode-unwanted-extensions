@@ -8,19 +8,26 @@ async function main() {
 		// Passed to `--extensionDevelopmentPath`
 		const extensionDevelopmentPath = path.resolve(__dirname, '../../');
 
-		// The path to test runner
-		// Passed to --extensionTestsPath
-		const extensionTestsPath = path.resolve(__dirname, './suite/index');
-
-		// Open the example project so the tests run against a real workspace
-		// containing all supported configuration file variants
-		const workspacePath = path.resolve(extensionDevelopmentPath, 'exampleProject');
-
-		// Download VS Code, unzip it and run the integration test
+		// Run 1: open the example project folder so the tests run against a real
+		// workspace containing all supported configuration file variants
 		await runTests({
 			extensionDevelopmentPath,
-			extensionTestsPath,
-			launchArgs: [workspacePath, '--disable-workspace-trust'],
+			extensionTestsPath: path.resolve(__dirname, './suite/index'),
+			launchArgs: [
+				path.resolve(extensionDevelopmentPath, 'exampleProject'),
+				'--disable-workspace-trust',
+			],
+		});
+
+		// Run 2: open the .code-workspace file to cover the multi-root workspace
+		// variant including the "extensions" section of the workspace file
+		await runTests({
+			extensionDevelopmentPath,
+			extensionTestsPath: path.resolve(__dirname, './suiteWorkspace/index'),
+			launchArgs: [
+				path.resolve(extensionDevelopmentPath, 'exampleProject', 'exampleProject.code-workspace'),
+				'--disable-workspace-trust',
+			],
 		});
 	} catch (err) {
 		console.error('Failed to run tests');
