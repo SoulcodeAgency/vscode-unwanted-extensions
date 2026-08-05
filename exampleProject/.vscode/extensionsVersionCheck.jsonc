@@ -20,6 +20,9 @@
         // Tilde Ranges: You can specify a range of versions using ~, like ~1.0.0. This would include all versions >=1.0.0 and <1.1.0.
         "formulahendry.auto-complete-tag@~0.1.0",
         // Caret Ranges: You can specify a range of versions using ^, like ^1.0.0. This would include versions >=1.0.0 and <2.0.0.
-        "formulahendry.auto-complete-tag@^0.1.0"
+        "formulahendry.auto-complete-tag@^0.1.0",
+        // Built-in extension with an always-matching range - used by the integration tests
+        // to verify the version-range notification end-to-end.
+        "vscode.git@>=0.0.1"
     ]
 }

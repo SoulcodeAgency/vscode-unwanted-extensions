@@ -33,10 +33,10 @@ suite('Extension Test Suite', () => {
 
 		// exampleProject contains 3 config sources:
 		// .vscode/extensions.json (1 unwanted, 1 recommendation)
-		// .vscode/extensionsVersionCheck.jsonc (7 unwanted with version ranges)
+		// .vscode/extensionsVersionCheck.jsonc (8 unwanted with version ranges)
 		// exampleSubProject/.vscode/extensions.json (3 unwanted, 1 recommendation)
 		assert.strictEqual(configs.recommendations.length, 2);
-		assert.strictEqual(configs.unwantedRecommendations.length, 11);
+		assert.strictEqual(configs.unwantedRecommendations.length, 12);
 
 		assert.ok(configs.unwantedRecommendations.includes('Vue.volar'));
 		assert.ok(configs.unwantedRecommendations.includes('formulahendry.auto-complete-tag@0.1.0'));
@@ -45,9 +45,10 @@ suite('Extension Test Suite', () => {
 		assert.ok(configs.unwantedRecommendations.includes('vscode.typescript-language-features'));
 	});
 
-	test('running the check triggers a warning notification for an enabled unwanted extension', async () => {
-		// The example workspace lists "vscode.typescript-language-features", a built-in
-		// extension that is enabled in the test instance - the only unwanted entry that is.
+	test('running the check triggers warning notifications for enabled unwanted extensions', async () => {
+		// Of all unwanted entries only two match extensions that are enabled in the test instance:
+		// - "vscode.typescript-language-features" (built-in, listed without version) -> disable message
+		// - "vscode.git@>=0.0.1" (built-in, always-matching range) -> version message
 		const shownWarnings: string[] = [];
 		const originalShowWarning = vscode.window.showWarningMessage;
 		const originalShowInformation = vscode.window.showInformationMessage;
@@ -61,14 +62,19 @@ suite('Extension Test Suite', () => {
 
 		try {
 			await vscode.commands.executeCommand('vscode-unwanted-extensions.checkPackages');
-			await waitUntil(() => shownWarnings.length > 0, 10000);
+			await waitUntil(() => shownWarnings.length >= 2, 10000);
 
-			assert.strictEqual(shownWarnings.length, 1);
-			assert.ok(
-				shownWarnings[0].includes('(vscode.typescript-language-features)'),
-				`Expected warning about vscode.typescript-language-features, got: ${shownWarnings[0]}`,
+			assert.strictEqual(shownWarnings.length, 2);
+
+			const disableWarning = shownWarnings.find(message => message.startsWith('Its recommended to disable'));
+			assert.ok(disableWarning, `No disable warning shown, got: ${JSON.stringify(shownWarnings)}`);
+			assert.ok(disableWarning.includes('(vscode.typescript-language-features)'));
+
+			const versionWarning = shownWarnings.find(message =>
+				message.startsWith('Its recommended to install another version'),
 			);
-			assert.ok(shownWarnings[0].startsWith('Its recommended to disable'));
+			assert.ok(versionWarning, `No version warning shown, got: ${JSON.stringify(shownWarnings)}`);
+			assert.ok(versionWarning.includes('vscode.git@>=0.0.1'));
 		} finally {
 			(vscode.window as any).showWarningMessage = originalShowWarning;
 			(vscode.window as any).showInformationMessage = originalShowInformation;

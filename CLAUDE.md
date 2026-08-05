@@ -22,9 +22,11 @@ npm run package        # vsce package -> .vsix (via local @vscode/vsce)
 Two test layers, both fully autonomous:
 
 - **Unit tests** (`src/test/unit/`) — plain Mocha (TDD ui) against the pure logic in `src/core.ts`. Millisecond-fast, no VS Code involved. Put all new logic tests here.
-- **Integration tests** (`src/test/suite/`) — `@vscode/test-electron` downloads a VS Code build into `.vscode-test/` (gitignored) on first run and launches it with the extension loaded and `exampleProject/` opened as workspace. Tests real config discovery/merging and command registration.
+- **Integration tests** — `@vscode/test-electron` downloads a VS Code build into `.vscode-test/` (gitignored) on first run and launches it twice: `src/test/suite/` runs with `exampleProject/` opened as folder (config discovery/merging, command registration, real warning notifications via stubbed `vscode.window.showWarningMessage`), `src/test/suiteWorkspace/` runs with `exampleProject.code-workspace` opened (multi-root + workspace-file `extensions` section).
 
-Tests run against compiled JS — always `npm run compile` before re-running `test:unit`/`test:integration` standalone (`npm test` compiles via `pretest`).
+The integration tests rely on `exampleProject/` fixtures — the built-ins `vscode.typescript-language-features` and `vscode.git@>=0.0.1` in the unwanted lists are what make notifications observable. Changing fixture files means updating the count assertions in both suites.
+
+**npm hook warning:** `.npmrc` sets `ignore-scripts=true`, which also disables npm `pre`/`post` hooks — a `pretest` script would silently never run. Scripts must chain their prerequisites explicitly (`npm test` does compile → lint → unit → integration). Tests run against compiled JS — always `npm run compile` before re-running `test:unit`/`test:integration` standalone.
 
 ## Two build outputs — don't confuse them
 
