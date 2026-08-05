@@ -3,8 +3,8 @@
 import * as vscode from 'vscode';
 import { ExtensionContext } from 'vscode';
 import { Configs } from './types';
+import { evaluateUnwantedExtensions, InstalledExtension } from './core';
 import { getExtensionsJson, isConfirm, showExtensionsInMarketplaceSearch } from './utils';
-import semver = require('semver');
 import { checkUpdateNotification } from './update';
 
 export const logger = vscode.window.createOutputChannel("Unwanted extensions");
@@ -62,60 +62,31 @@ async function checkingExtensions(context: ExtensionContext, verbose = false) {
 			// Start checking for extensions
 			progress.report({ increment: 25, message: "checking... 🕵️" });
 
-			const installedExtensions = vscode.extensions.all;
+			// Only enabled extensions are part of vscode.extensions.all
+			const installedExtensions: InstalledExtension[] = vscode.extensions.all.map(extension => ({
+				id: extension.id,
+				displayName: extension.packageJSON.displayName,
+				version: extension.packageJSON.version,
+			}));
 			// Progress is already on 25, define the rest for every extension
 			let progressStep = 75 / amountOfUnwantedRecommendations;
-			
+
 			// Collect all unwanted extensions which are still enabled
-			const enabledUnwantedRecommendations: { [key: string]: string} = {};
-
-			// Iterate over the unwanted extensions
-			configuration.unwantedRecommendations.map(async unwantedExtensionString => {
-				logger.appendLine('');
-				progress.report({ increment: progressStep, message: unwantedExtensionString + "..." });
-
-				const [unwantedExtensionId, versionRange] = unwantedExtensionString.split("@");
-				logger.appendLine("### " + unwantedExtensionId + "@" + versionRange);
-
-				// Check if the extension is installed
-				const unwantedExtension = installedExtensions.find(extension => extension.id.toLowerCase() === unwantedExtensionId.toLowerCase());
-				logger.appendLine(`Is ${unwantedExtension ? "enabled" : "disabled"}`);
-
-				// Check if the versionRange matches the version string, if there is a versionRange
-				let versionMatch = undefined;
-				if (unwantedExtension && versionRange) {
-					const extensionVersion = unwantedExtension.packageJSON.version;
-					if (semver.satisfies(extensionVersion, versionRange)) {
-						logger.appendLine(`Version range "${extensionVersion}" matches "${versionRange}"`);
-						versionMatch = true;
-					} else {
-						logger.appendLine(`Version range "${extensionVersion}" does NOT match "${versionRange}"`);
-						versionMatch = false;
-					}
-				}
-
-				// Extension must be enabled and if versionMatch exists it must be true (or undefined)
-				if (unwantedExtension && versionMatch !== false) {
-					const messageUnwantedExtension = `Its recommended to disable "${unwantedExtension.packageJSON.displayName}" (${unwantedExtension.id}) for this workspace`;
-					const messageUnwantedExtensionVersion = `Its recommended to install another version of "${unwantedExtension.packageJSON.displayName}" for this workspace. Not recommended: ${unwantedExtension.id}@${versionRange}`;
-					const message = versionMatch ? messageUnwantedExtensionVersion : messageUnwantedExtension;
-
-					// Add the unwanted extension to the list
-					enabledUnwantedRecommendations[unwantedExtensionId] = message;
-					logger.appendLine(message);
-				}
+			const findings = evaluateUnwantedExtensions(configuration.unwantedRecommendations, installedExtensions, {
+				log: line => logger.appendLine(line),
+				onEntry: entry => progress.report({ increment: progressStep, message: entry + "..." }),
 			});
 
 			// Go over all enabled unwanted extensions and show warnings
-			Object.entries(enabledUnwantedRecommendations).map(async ([unwantedExtensionId, message]) => {
+			findings.map(async ({ id, message }) => {
 				// Allow the user to click a single extension to verify in the extension marketplace
 				const data = await vscode.window.showWarningMessage(message, { title: 'Show', value: 'show' },);
 				if (data?.value === "show") {
-					showExtensionsInMarketplaceSearch([unwantedExtensionId]);
+					showExtensionsInMarketplaceSearch([id]);
 				}
 			});
 
-			const enabledUnwantedRecommendationIds = Object.keys(enabledUnwantedRecommendations);
+			const enabledUnwantedRecommendationIds = findings.map(finding => finding.id);
 			const amountOfEnabledUnwantedRecommendations = enabledUnwantedRecommendationIds.length;
 			logger.appendLine(``);
 			logger.appendLine(`Summary:`);

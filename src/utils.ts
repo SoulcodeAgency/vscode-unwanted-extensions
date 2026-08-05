@@ -1,18 +1,11 @@
 import * as vscode from 'vscode';
 import { Configs } from './types';
-import * as Hjson from 'hjson';
+import { mergeConfigs, parseConfig } from './core';
 import { logger } from './extension';
 
-export async function getJsonConfig(uri: vscode.Uri): Promise<Configs> {
+export async function getJsonConfig(uri: vscode.Uri): Promise<Partial<Configs>> {
     const buffer = await vscode.workspace.fs.readFile(uri);
-    // Hjson can handle/ignore comments within the json file
-    const config: Configs = Hjson.parse(buffer.toString());
-
-    // If workspace settings, return only the extensions
-    if (config.extensions) {
-        return config.extensions;
-    }
-    return config;
+    return parseConfig(buffer.toString());
 }
 
 export async function getExtensionsJson(verbose = false): Promise<Configs> {
@@ -38,12 +31,7 @@ export async function getExtensionsJson(verbose = false): Promise<Configs> {
         logger.appendLine('No ".vscode/extensions.json" file found and no workspace is open');
         throw new Error('No ".vscode/extensions.json" file found and no workspace is open');
     } else {
-        let configs: Configs = {
-            recommendations: [],
-            unwantedRecommendations: [],
-        };
-
-        await Promise.all(files.map(async file => {
+        const fileConfigs = await Promise.all(files.map(async file => {
             const config = await getJsonConfig(file);
 
             const hasConfig = config.recommendations || config.unwantedRecommendations;
@@ -52,15 +40,12 @@ export async function getExtensionsJson(verbose = false): Promise<Configs> {
             } else {
                 logger.appendLine(`No configuration found in file: ${file.fsPath}`);
             }
-            
-            // Merge the configs
-            if (config.recommendations) {
-                configs.recommendations = [...configs.recommendations, ...config.recommendations];
-            }
-            if (config.unwantedRecommendations) {
-                configs.unwantedRecommendations = [...configs.unwantedRecommendations, ...config.unwantedRecommendations];
-            }
+
+            return config;
         }));
+
+        // Merge the configs
+        const configs = mergeConfigs(fileConfigs);
 
         logger.appendLine('');
 
