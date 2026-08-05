@@ -92,6 +92,18 @@ Create a file `.vscode/extensionsVersionCheck.json`, or if you need comments in 
 * There will be a maximum of 1 notification per extension
 * If you save it as `.json`, make sure to remove all the comments
 
+### 🆕 Validation & IntelliSense
+
+This extension ships a **JSON schema** for the version check file, so you get validation, autocompletion and hover documentation while editing it — the same experience VSCode provides for the original `.vscode/extensions.json`.
+
+It is applied automatically (no configuration needed) to every file the extension reads, which is `.vscode/extensions*.json` and `.vscode/extensions*.jsonc`:
+
+* Unknown properties and wrong types are reported
+* Entries are checked against the `${publisher}.${name}[@versionRange]` format
+* Snippets help you to add a new entry, with or without a version range
+
+> ℹ️ The original `.vscode/extensions.json` is deliberately **excluded**, because VSCode already provides its own schema for that file. Note that VSCode's schema does not know about version ranges, so it will report `publisher.name@1.0.0` entries as invalid. This is another reason to keep versioned entries in `.vscode/extensionsVersionCheck.json(c)`.
+
 ### 🆕 Logs
 
 You can check the logs if you need more details, what is happening during the checks: `VSCode -> OUTPUT -> Unwanted extensions`
@@ -110,7 +122,8 @@ This file does not support version numbers. See above for details.
 
 ### Version numbers
 
-Version numbers are only supported within the `.vscode/extensionsVersionCheck.json` (or `.jsonc`) file.
+Version numbers are only supported within the `.vscode/extensionsVersionCheck.json` (or `.jsonc`) file.  
+Those files are validated by the JSON schema shipped with this extension, see [Validation & IntelliSense](#-validation--intellisense).
 
 ### Workspaces / Multi-root workspaces
 

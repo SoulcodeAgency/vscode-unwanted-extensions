@@ -82,3 +82,9 @@ Fixes
 Fixes
 
 - Do not open the output channel automatically
+
+## [Unreleased]
+
+Feature
+
+- Added a JSON schema for the `.vscode/extensions*.json(c)` configuration files, providing validation, autocompletion and hover documentation (#5)
