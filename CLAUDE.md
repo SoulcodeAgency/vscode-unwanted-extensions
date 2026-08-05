@@ -11,14 +11,20 @@ A VS Code extension ("Unwanted Extensions", publisher `Soulcode`) that warns dev
 ```bash
 npm run compile        # tsc -> out/ (used by tests and F5 debugging)
 npm run watch          # tsc watch mode (default build task in VS Code)
-npm run lint           # eslint on src/
-npm test               # compile + lint, then run integration tests
-node ./out/test/runTest.js   # run integration tests without pretest
+npm run lint           # eslint on src/ (flat config: eslint.config.ts)
+npm test               # compile + lint + unit tests + integration tests
+npm run test:unit      # fast pure-Node unit tests (no VS Code needed) — compile first!
+npm run test:integration   # VS Code integration tests — compile first!
 npm run esbuild        # esbuild bundle -> dist/extension.js (with sourcemap)
-npm run package        # vsce package -> .vsix
+npm run package        # vsce package -> .vsix (via local @vscode/vsce)
 ```
 
-Integration tests use `@vscode/test-electron`: they download a VS Code build into `.vscode-test/` (gitignored) on first run, launch it with the extension loaded, and run the Mocha TDD suite from `out/test/suite/`. Tests run against compiled JS — always `npm run compile` before re-running tests.
+Two test layers, both fully autonomous:
+
+- **Unit tests** (`src/test/unit/`) — plain Mocha (TDD ui) against the pure logic in `src/core.ts`. Millisecond-fast, no VS Code involved. Put all new logic tests here.
+- **Integration tests** (`src/test/suite/`) — `@vscode/test-electron` downloads a VS Code build into `.vscode-test/` (gitignored) on first run and launches it with the extension loaded and `exampleProject/` opened as workspace. Tests real config discovery/merging and command registration.
+
+Tests run against compiled JS — always `npm run compile` before re-running `test:unit`/`test:integration` standalone (`npm test` compiles via `pretest`).
 
 ## Two build outputs — don't confuse them
 
@@ -31,10 +37,11 @@ Integration tests use `@vscode/test-electron`: they download a VS Code build int
 
 ## Architecture
 
-Small codebase, one activation flow:
+Small codebase, one activation flow. Core rule: **all decision logic lives in `src/core.ts` (pure, no `vscode` import, unit-testable); the vscode API glue lives in `extension.ts`/`utils.ts`.** Keep it that way.
 
-- `src/extension.ts` — `activate()` runs `checkUpdateNotification()` then `checkingExtensions()`, and registers the manual command `vscode-unwanted-extensions.checkPackages`. `checkingExtensions()` iterates `unwantedRecommendations`, matches installed extensions (`vscode.extensions.all` contains only *enabled* extensions — that's how "enabled" is detected), applies semver range matching, and shows warnings + a summary dialog that opens the marketplace search. Exports the shared `logger` (output channel "Unwanted extensions").
-- `src/utils.ts` — config discovery and merging. Finds all `**/.vscode/extensions*.{json,jsonc}` files (excluding `node_modules`) plus the `.code-workspace` file, parses them with Hjson (tolerates comments), and merges `recommendations`/`unwantedRecommendations` across all files.
+- `src/core.ts` — pure logic: `parseUnwantedEntry` (splits `id@range`), `evaluateUnwantedExtensions` (matching decision: case-insensitive id match, semver range check via `semver.satisfies`, message selection, one finding per extension with last-matching-rule-wins), `mergeConfigs`, `parseConfig` (Hjson parse + `.code-workspace` `extensions`-key unwrap). Takes `log`/`onEntry` callbacks so the extension can wire the output channel and progress UI.
+- `src/extension.ts` — `activate()` runs `checkUpdateNotification()` then `checkingExtensions()`, and registers the manual command `vscode-unwanted-extensions.checkPackages`. `checkingExtensions()` maps `vscode.extensions.all` (contains only *enabled* extensions — that's how "enabled" is detected) into plain objects, calls `evaluateUnwantedExtensions`, and shows warnings + a summary dialog that opens the marketplace search. Exports the shared `logger` (output channel "Unwanted extensions").
+- `src/utils.ts` — config discovery. Finds all `**/.vscode/extensions*.{json,jsonc}` files (excluding `node_modules`) plus the `.code-workspace` file, reads them, and delegates parsing/merging to core.
 - `src/update.ts` + `src/config/releaseMessages.conf.ts` — post-update notification: compares `globalState` "version" against the running version and shows the message from `releaseMessages.conf.ts` if new.
 - `src/types.ts` — the `Configs` type (`extensions` sub-key handles `.code-workspace` file format).
 

@@ -12,8 +12,16 @@ async function main() {
 		// Passed to --extensionTestsPath
 		const extensionTestsPath = path.resolve(__dirname, './suite/index');
 
+		// Open the example project so the tests run against a real workspace
+		// containing all supported configuration file variants
+		const workspacePath = path.resolve(extensionDevelopmentPath, 'exampleProject');
+
 		// Download VS Code, unzip it and run the integration test
-		await runTests({ extensionDevelopmentPath, extensionTestsPath });
+		await runTests({
+			extensionDevelopmentPath,
+			extensionTestsPath,
+			launchArgs: [workspacePath, '--disable-workspace-trust'],
+		});
 	} catch (err) {
 		console.error('Failed to run tests');
 		process.exit(1);
