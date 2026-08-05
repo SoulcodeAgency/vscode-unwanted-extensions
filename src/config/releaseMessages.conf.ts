@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/naming-convention */
 // Define update messages
 export const updateMessages: { [version: string]: string } = {
   '1.2.3': '🐞Fix: Do not open the output channel automatically.',

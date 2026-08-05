@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/naming-convention */
 import { ExtensionContext, window, extensions } from 'vscode';
 import { updateMessages } from './config/releaseMessages.conf';
 import { logger } from './extension';

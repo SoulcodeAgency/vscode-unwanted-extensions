@@ -21,4 +21,4 @@ img
 
 # DO NOT IGNORE THESE FILES
 !README.md
-!dist
+!dist/extension.js
