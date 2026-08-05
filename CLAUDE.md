@@ -30,8 +30,10 @@ The integration tests rely on `exampleProject/` fixtures — the built-ins `vsco
 
 ## Two build outputs — don't confuse them
 
-- `out/` — plain `tsc` output. Used only for running tests and local F5 debugging.
+- `out/` — plain `tsc` output. The test *files* run from here (mocha loads `out/test/**`).
 - `dist/extension.js` — esbuild bundle (all deps inlined, `vscode` external). This is what ships; `main` in package.json points here. `vscode:prepublish` builds it minified.
+
+**Trap:** the integration test host loads the *extension itself* from `dist/extension.js` (because of `main`), while the test files come from `out/`. A stale `dist/` means you test old extension code without noticing — always run `npm run esbuild` together with `npm run compile` before integration tests (`npm test` does both).
 
 ## Hard constraint: VS Code engine version
 
