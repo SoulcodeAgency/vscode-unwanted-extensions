@@ -92,9 +92,41 @@ Create a file `.vscode/extensionsVersionCheck.json`, or if you need comments in 
 * There will be a maximum of 1 notification per extension
 * If you save it as `.json`, make sure to remove all the comments
 
+### 🆕 Limit the search to the workspace root
+
+By default this extension searches the **whole workspace** for configuration files, so unwanted extensions defined in a subfolder are taken into account as well. That is useful in monorepos, but not always wanted: a checked out sample project, a submodule or a vendored package may bring its own `.vscode/extensions.json` along.
+
+If you only want to use the configuration files placed at the root of your workspace folder(s) - which is how **VSCode** itself resolves `.vscode/extensions.json` - disable the recursive search:
+
+```jsonc
+// .vscode/settings.json
+{
+    "unwantedExtensions.recursiveSearch": false
+}
+```
+
+Alternatively you can keep the recursive search and just skip specific folders. The pattern replaces the default one, so remember to keep `node_modules` in the list:
+
+```jsonc
+// .vscode/settings.json
+{
+    "unwantedExtensions.excludePattern": "{**/node_modules/**,**/vendor/**}"
+}
+```
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `unwantedExtensions.recursiveSearch` | `true` | Search for configuration files in all subfolders of the workspace |
+| `unwantedExtensions.excludePattern` | `**/node_modules/**` | Folders to skip during the recursive search |
+
+> Note: The `***.code-workspace` file is always taken into account, independent of these settings.
+> Both settings are window scoped, so in a **multi-root workspace** they belong into the `***.code-workspace` file instead of a folder's `.vscode/settings.json`.
+
 ### 🆕 Logs
 
 You can check the logs if you need more details, what is happening during the checks: `VSCode -> OUTPUT -> Unwanted extensions`
+
+The log also states which search mode was used and lists every configuration file which was found.
 
 ## ▶️ Run the check manually
 
@@ -116,6 +148,8 @@ Version numbers are only supported within the `.vscode/extensionsVersionCheck.js
 
 You can use the above approach if you are running a workspace.
 Just place the `.vscode/extensions.json` file into your workspace root directory.
+
+> In a multi-root workspace the root of **every** workspace folder is taken into account.
 
 Alternatively you can also put the unwanted extensions within your `***.code-workspace` file.
 

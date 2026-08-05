@@ -15,11 +15,29 @@ export async function getJsonConfig(uri: vscode.Uri): Promise<Configs> {
     return config;
 }
 
-export async function getExtensionsJson(verbose = false): Promise<Configs> {
+export async function findExtensionConfigFiles(): Promise<vscode.Uri[]> {
     // Check for default extensions.json file as well as extended ones with version numbers
-    const fileGlob = '**/.vscode/extensions*.{json,jsonc}';
-    const excludePattern = '**/node_modules/**';
-    const files = await vscode.workspace.findFiles(fileGlob, excludePattern);
+    const filePattern = '.vscode/extensions*.{json,jsonc}';
+    const settings = vscode.workspace.getConfiguration('unwantedExtensions');
+    const recursiveSearch = settings.get<boolean>('recursiveSearch', true);
+
+    if (recursiveSearch) {
+        const excludePattern = settings.get<string>('excludePattern', '**/node_modules/**');
+        logger.appendLine(`Searching recursively in the whole workspace, excluding "${excludePattern}"`);
+        return vscode.workspace.findFiles(`**/${filePattern}`, excludePattern);
+    }
+
+    // Only look at the root of every workspace folder, like VSCode itself does
+    logger.appendLine('Searching in the workspace folder roots only (unwantedExtensions.recursiveSearch is disabled)');
+    const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
+    const filesPerFolder = await Promise.all(workspaceFolders.map(workspaceFolder =>
+        vscode.workspace.findFiles(new vscode.RelativePattern(workspaceFolder, filePattern))
+    ));
+    return filesPerFolder.flat();
+}
+
+export async function getExtensionsJson(verbose = false): Promise<Configs> {
+    const files = await findExtensionConfigFiles();
 
     logger.appendLine(`Found ${files.length} extension configuration files`);
     files.forEach(file => logger.appendLine(`- ${file.fsPath}`));
