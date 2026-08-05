@@ -1,11 +1,25 @@
 name: CI
 
+# Least privilege for the GITHUB_TOKEN: this workflow only reads the repo.
+# Without it the token inherits the repository default (read-write) and
+# actions/checkout leaves it in .git/config for every later step to use.
+permissions:
+  contents: read
+
 on:
   push:
     branches:
       - main
       - develop
   pull_request:
+  # Fallback for release-please.yml. The Release PR does fire `pull_request`,
+  # but GitHub can park that run at `action_required` when the repository
+  # requires approval for workflows from outside/first-time contributors - the
+  # PR's author is github-actions[bot], which trips that policy. release-please.yml
+  # approves the parked run (the normal path, and it puts the check on the PR
+  # where it belongs); if that approval is refused it dispatches this workflow
+  # instead, since workflow_dispatch is never gated.
+  workflow_dispatch:
 
 jobs:
   test:

@@ -61,10 +61,14 @@ Small codebase, one activation flow. Core rule: **all decision logic lives in `s
 
 ## Versioning & release
 
-VS Code Marketplace does not support semver prerelease tags. This repo uses: **odd minor = pre-release** (1.1.x, 1.3.x), **even minor = release** (1.2.x, 1.4.x). See VERSIONING.md and RELEASE.md. Per release: update CHANGELOG.md and add an entry to `src/config/releaseMessages.conf.ts` (keyed by exact version). Release via `npm run release` / `npm run pre-release`.
+VS Code Marketplace does not support semver prerelease tags. This repo uses: **odd minor = pre-release** (1.1.x, 1.3.x), **even minor = release** (1.2.x, 1.4.x). See VERSIONING.md and RELEASE.md.
+
+Releases are automated with `release-please` (`.github/workflows/release-please.yml`): a push to `main` opens a Release PR, merging it tags + creates the GitHub Release and triggers `.github/workflows/publish.yml`, which builds one `.vsix` and publishes it to **both** the Visual Studio Marketplace (`vsce`, secret `VSCE_PAT`) and the **Open VSX Registry** (`ovsx`, secret `OVSX_PAT` — the registry Cursor/VSCodium install from, see issue #18). `npm run release` / `npm run pre-release` remain as the local fallback and cover both registries too.
+
+Because of the odd/even rule, `release-please-config.json` uses `always-bump-patch`; a minor bump is requested explicitly with `Release-As: 1.4.0` in a commit body. Two things release-please cannot do for you: the entry in `src/config/releaseMessages.conf.ts` (keyed by exact version, drives the in-editor update popup) has to be committed onto the Release PR branch before merging it, and `main` has to be back-merged into `develop` afterwards.
 
 ## Conventions
 
 - `.npmrc` enforces `save-exact` and `ignore-scripts` — dependency versions are exact, no `^`/`~`.
-- Commit messages follow `type(Scope) Message`, e.g. `fix(Maintenance) Fixed types`.
+- Commit messages follow **conventional commits**: `type(scope): Message`, e.g. `fix(maintenance): Fixed types`. The colon is load-bearing — `release-please` ignores anything it cannot parse, so a malformed message silently never ships. `feat:`/`fix:` produce a release, `chore:`/`docs:`/`test:`/`refactor:`/`ci:` do not. (Commits before v1.2.4 use the older `type(Scope) Message` style without the colon.)
 - Branches: `develop` is the working branch, `main` holds releases (merged from develop).

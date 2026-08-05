@@ -1,0 +1,137 @@
+# Builds the .vsix once and publishes that exact artifact to both registries:
+# the Visual Studio Marketplace (vsce) and the Open VSX Registry (ovsx). Open
+# VSX is what Cursor, VSCodium, Windsurf, Gitpod and Theia install from - see
+# issue #18.
+name: publish
+
+on:
+  # Called by release-please.yml right after it creates a release. This is the
+  # normal path: a release created with GITHUB_TOKEN does NOT emit a usable
+  # `release` event ("Events triggered by the GITHUB_TOKEN will not create a
+  # new workflow run"), so the release workflow has to invoke this one itself.
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to publish.
+        required: true
+        type: string
+      publish:
+        description: Publish to the registries, or only build the package.
+        required: false
+        type: boolean
+        default: true
+      prerelease:
+        description: Publish as a VS Code pre-release (odd minor, see VERSIONING.md).
+        required: false
+        type: boolean
+        default: false
+  # Still useful for releases published by a human in the GitHub UI, which do
+  # emit the event.
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag or ref to (re)publish (e.g. v1.2.5, or main). Must exist on the remote.
+        required: true
+        type: string
+      publish:
+        description: Actually publish to the registries (vs build-only smoke test)?
+        type: boolean
+        default: true
+      prerelease:
+        description: Publish as a VS Code pre-release (odd minor, see VERSIONING.md).
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extension-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      # A `release` event carries no inputs and always means "publish".
+      SHOULD_PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # `inputs` covers both workflow_call and workflow_dispatch; on a
+          # `release` event it is empty and github.ref is the release tag.
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          # Kept explicit rather than read from a file, because this workflow
+          # also checks out old tags to re-publish them. Keep in step with ci.yml.
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # vsce runs `vscode:prepublish` itself, which produces the minified
+      # dist/extension.js bundle that `main` points at. (.npmrc sets
+      # ignore-scripts=true, which disables npm pre/post hooks but not
+      # explicitly invoked `npm run` scripts.)
+      - name: Package extension
+        id: package
+        run: |
+          if [ "${{ inputs.prerelease }}" = "true" ]; then
+            npm run package:preRelease
+          else
+            npm run package
+          fi
+          vsix=$(ls -1 ./*.vsix | head -n 1)
+          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
+          echo "Packaged $vsix"
+
+      - name: Publish to Visual Studio Marketplace
+        if: env.SHOULD_PUBLISH == 'true'
+        run: |
+          npx vsce publish --packagePath "$VSIX" ${{ inputs.prerelease && '--pre-release' || '' }}
+        env:
+          VSIX: ${{ steps.package.outputs.vsix }}
+
+      # Skipped with a warning rather than failing while the Open VSX account
+      # setup is still pending (Eclipse publisher agreement + `Soulcode`
+      # namespace, see RELEASE.md). Once OVSX_PAT is set, this step starts
+      # publishing on the very next release with no further changes.
+      - name: Publish to Open VSX
+        if: env.SHOULD_PUBLISH == 'true'
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::warning::OVSX_PAT is not set - skipping the Open VSX publish. Cursor/VSCodium users will not get this version. See RELEASE.md -> One-time setup."
+            exit 0
+          fi
+          npx ovsx publish "$VSIX" ${{ inputs.prerelease && '--pre-release' || '' }}
+        env:
+          VSIX: ${{ steps.package.outputs.vsix }}
+
+      - name: Attach .vsix to the GitHub Release
+        # Runs for a release event, for the release-please chain (workflow_call
+        # inherits the caller's `push` event name), and for a manual re-publish.
+        # Skipped outright on a build-only smoke test (`publish: false`).
+        if: github.event_name == 'release' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+        # A dispatch may name a ref that has no GitHub Release (e.g. `main`, or
+        # a tag whose release was never created), so check first and skip
+        # cleanly instead of failing the run. The automatic paths keep failing
+        # loudly: there the release is guaranteed to exist, and a missing one is
+        # a bug.
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "No GitHub Release for '$TAG'; nothing to attach."
+            exit 0
+          fi
+          gh release upload "$TAG" "$VSIX" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          VSIX: ${{ steps.package.outputs.vsix }}

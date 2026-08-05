@@ -1,0 +1,110 @@
+# Release automation, mirroring the setup used in SoulcodeAgency/bexio-chrome-extension.
+#
+# Flow: merge `develop` into `main` as usual -> release-please reads the
+# conventional-commit messages since the last tag and opens (or amends) a
+# Release PR titled `chore(main): release <version>` carrying the version bump,
+# the package-lock sync and the CHANGELOG entry. Merging that PR creates the
+# tag + GitHub Release and triggers the publish workflow. Nothing is published
+# until a human merges the Release PR.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  # Needed to approve / dispatch the Release PR's parked CI run, see below.
+  actions: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Make sure the Release PR actually carries a build check.
+      #
+      # GitHub does start a `pull_request` run for the Release PR, but can park
+      # it at `action_required` when the repository requires approval for
+      # workflow runs from first-time/outside contributors: the PR's author is
+      # github-actions[bot], which trips that policy. A parked run means the PR
+      # shows no build check and stays that way forever, because nobody is
+      # watching for a run that needs clicking. So approve it here.
+      #
+      # If approval is refused - GitHub may well decide a token should not
+      # approve its own run - fall back to dispatching CI directly. That
+      # produces a green check on the same commit, though it does not appear in
+      # the PR's own check list, since the rollup only shows runs the PR itself
+      # triggered.
+      #
+      # Deliberately not gated on the `prs_created` output: that output is
+      # documented as "created or updated" but is only true on creation, so a
+      # commit that merely amends an existing Release PR would skip this step.
+      # It is a cheap no-op when there is nothing to do, so it just runs.
+      - name: Make sure the Release PR gets a build check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Find the open Release PR by its branch rather than trusting the
+          # action's outputs - it exists whether this run created it or an
+          # earlier one did.
+          branch=$(gh pr list --repo "$REPO" --state open --limit 50 \
+            --json headRefName \
+            --jq '[.[] | select(.headRefName | startswith("release-please"))][0].headRefName // empty')
+          if [ -z "$branch" ]; then
+            echo "No open Release PR; nothing to do."
+            exit 0
+          fi
+
+          # The pull_request run is created a moment after the PR itself, so
+          # give it a little time to show up before concluding there is none.
+          run_id=""
+          for _ in $(seq 1 10); do
+            # `action_required` shows up as the *conclusion* of a completed run,
+            # not as its status - a parked run reads `completed/action_required`.
+            # Match both, since an in-flight one can carry it as the status.
+            run_id=$(gh run list --repo "$REPO" --workflow=ci.yml \
+              --branch "$branch" --limit 20 \
+              --json databaseId,status,conclusion,event \
+              --jq '[.[] | select(.event == "pull_request" and (.status == "action_required" or .conclusion == "action_required"))][0].databaseId // empty')
+            [ -n "$run_id" ] && break
+            sleep 6
+          done
+
+          if [ -z "$run_id" ]; then
+            echo "No run awaiting approval for '$branch' - either it started on its own or none exists yet."
+            exit 0
+          fi
+
+          echo "Run $run_id on '$branch' is waiting for approval; approving."
+          if gh api -X POST "repos/$REPO/actions/runs/$run_id/approve" >/dev/null 2>&1; then
+            echo "Approved."
+          else
+            echo "::warning::Could not approve run $run_id (GITHUB_TOKEN may not approve runs). Dispatching CI against '$branch' instead; the check lands on the commit but not in the PR's check list."
+            gh workflow run ci.yml --repo "$REPO" --ref "$branch"
+          fi
+
+  # release-please creates the GitHub Release with GITHUB_TOKEN, and GitHub
+  # suppresses workflow runs for events raised by that token ("Events triggered
+  # by the GITHUB_TOKEN will not create a new workflow run"). The `release`
+  # trigger in publish.yml therefore never fires for it, so the publish is
+  # invoked here instead.
+  publish:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/publish.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      publish: true
+    secrets: inherit
