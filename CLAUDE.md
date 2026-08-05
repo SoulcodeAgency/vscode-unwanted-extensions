@@ -35,6 +35,8 @@ Tests run against compiled JS — always `npm run compile` before re-running `te
 
 `engines.vscode` and `@types/vscode` are deliberately pinned to `1.74.0` (see commit 2e2ef75). This keeps the extension installable on old VS Code versions. **Never bump these two** during dependency updates. Everything else may be updated. Rule: `@types/vscode` must never exceed `engines.vscode`.
 
+Other known update ceilings (re-check before bumping): `typescript` must satisfy typescript-eslint's peer range (currently `<6.1`); runtime deps (`hjson`, `semver`) must keep supporting Node 16, the runtime of VS Code 1.74. The npm `overrides` block pins vulnerable transitive deps of mocha (`diff`, `serialize-javascript`) — drop it once mocha ships fixed versions.
+
 ## Architecture
 
 Small codebase, one activation flow. Core rule: **all decision logic lives in `src/core.ts` (pure, no `vscode` import, unit-testable); the vscode API glue lives in `extension.ts`/`utils.ts`.** Keep it that way.
