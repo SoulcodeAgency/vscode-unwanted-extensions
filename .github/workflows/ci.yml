@@ -27,6 +27,11 @@ jobs:
       - name: Compile
         run: npm run compile
 
+      # The extension entry point (main) is dist/extension.js - the integration
+      # test host loads the esbuild bundle, not the tsc output in out/
+      - name: Build bundle
+        run: npm run esbuild
+
       - name: Lint
         run: npm run lint
 
