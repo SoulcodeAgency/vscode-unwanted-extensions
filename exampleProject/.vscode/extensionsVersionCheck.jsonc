@@ -1,7 +1,18 @@
 // Needs to be within ".vscode" folder
 // Name the file however you want, but it needs to start with "extensions" and end with ".jsonc" or ".json"
 {
-    // "recommendations": [], !!! NOTE: recommendations is not yet supported/implemented !!! It could be a possible feature for the future.
+    // "recommendations" are only handled by us within THIS file.
+    // Within the ".vscode/extensions.json" file they belong to VSCode, so we ignore them there.
+    "recommendations": [
+        // Without a version: we report the extension if it is not installed (or disabled for this workspace).
+        "Soulcode.vscode-unwanted-extensions",
+        // With a version range: we report the extension if the installed version does NOT match.
+        // Note that the logic is inverted compared to "unwantedRecommendations" below:
+        // here the range describes the version you WANT.
+        "formulahendry.auto-rename-tag@^0.1.0",
+        // If you define the same extension multiple times, ALL ranges have to match.
+        "formulahendry.auto-rename-tag@>=0.1.5"
+    ],
     "unwantedRecommendations": [
         // Mention the extension id and the version you want to use, its enough to have 1 single definition.
         // However you can also mention the same extension id multiple times with different versions if you preffer.

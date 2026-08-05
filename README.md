@@ -44,7 +44,8 @@ Following is a possible example for using **`Volar`**, and check for disabled `V
 }
 ```
 
-> Note: This extension is only handling the `unwantedRecommendations`, as the `recommendations` are already handled by **VSCode**.
+> Note: Within `.vscode/extensions.json` this extension is only handling the `unwantedRecommendations`, as the `recommendations` are already handled by **VSCode**.  
+> If you want version ranges for your `recommendations`, see [Recommend extensions by version numbers](#-recommend-extensions-by-version-numbers) below.
 
 ### 🆕Exclude extensions by Version numbers
 
@@ -57,12 +58,11 @@ Create a file `.vscode/extensionsVersionCheck.json`, or if you need comments in 
 
 #### Example: `.vscode/extensionsVersionCheck.jsonc`
 
-> ⚠️ The `recommendations` field is not supported.
-> You can easily turn around the logic and define the `unwantedRecommendations` to reach the same "goal".
+> ℹ️ The `recommendations` field is supported **within this file only**.
+> See [Recommend extensions by version numbers](#-recommend-extensions-by-version-numbers) below.
 
 ```jsonc
 {
-    // "recommendations": [], !!! NOTE: versions are NOT supported in recommendations !!!
     "unwantedRecommendations": [
         // Mention the extension id and the version you want to use, it's enough to have 1 single definition.
         // However you can also mention the same extension id multiple times with different versions if you preffer.
@@ -91,6 +91,52 @@ Create a file `.vscode/extensionsVersionCheck.json`, or if you need comments in 
 * However you can feel free to add multiple rules per extension if you need to
 * There will be a maximum of 1 notification per extension
 * If you save it as `.json`, make sure to remove all the comments
+
+### 🆕Recommend extensions by version numbers
+
+You can also define `recommendations` with version ranges, to tell your team which version of an extension your workspace expects.
+
+> ⚠️ This only works within our own file `.vscode/extensionsVersionCheck.json` (or `.jsonc`).  
+> The `recommendations` of `.vscode/extensions.json` and of your `***.code-workspace` file belong to **VSCode** and are ignored by this extension, otherwise we would just duplicate the recommendation prompt VSCode already shows. Version numbers would not work there either, because `publisher.name@^1.0.0` is simply an unknown extension id for VSCode.
+
+#### Example: `.vscode/extensionsVersionCheck.jsonc`
+
+```jsonc
+{
+    "recommendations": [
+        // Without a version: reported if the extension is not installed (or disabled for this workspace)
+        "Soulcode.vscode-unwanted-extensions",
+        // With a version range: reported if the installed version does NOT match
+        "formulahendry.auto-rename-tag@^0.1.0",
+        // If you define the same extension multiple times, ALL ranges have to match
+        "formulahendry.auto-rename-tag@>=0.1.5"
+    ]
+}
+```
+
+**Note that the logic is inverted** compared to `unwantedRecommendations`:
+
+| Field | Version range describes | We warn when |
+| ----- | ----------------------- | ------------ |
+| `unwantedRecommendations` | the version you do **not** want | the installed version **matches** |
+| `recommendations` | the version you **want** | the installed version does **not** match, or the extension is missing |
+
+#### ⚠️ Careful with `^` and `~` ranges
+
+VSCode extensions can not use SemVer pre-release tags like `1.2.0-beta`, the marketplace only accepts `x.y.z`.
+Instead, many extensions publish pre-releases using an **odd minor version number** (see [VERSIONING.md](VERSIONING.md)).
+
+This means `@^1.0.0` will also match `1.1.7`, which is a **pre-release** build. If you only want stable releases, pin the even minor version explicitly:
+
+```jsonc
+"publisher.name@~1.2.0"          // only 1.2.x
+"publisher.name@>=1.2.0 <1.3.0"  // same, written out
+```
+
+#### Invalid definitions
+
+If a version range can not be parsed (for example a typo like `@^1.0.o`), the entry is **ignored** and reported in the logs.
+We do not report it as a version mismatch, because that would look like a problem with your installed extension instead of a problem in the configuration.
 
 ### 🆕 Logs
 
@@ -137,7 +183,10 @@ What does this extension exactly do?
 * If there are any `unwantedRecommendations`, it will go through them and check if the `extension` is enabled.
 * It will consider the defined version number as SEMVER, if no version number is defined, it will just look for the extension
 * If the extension is **enabled**, (and the version number matches) it will show a warning message including an info to disabled the extension manually.
+* If there are any `recommendations` within our own configuration file, it will check if those extensions are installed in a matching version, and report the ones which are missing or in a non matching version.
 * After all extensions are checked, a popup will ask to show all extensions in the extension-gallery.
+
+> ⚠️ VSCode only exposes **enabled** extensions to us. We therefore can not distinguish between an extension which is *not installed* and one which is *disabled for this workspace*, and the messages are worded accordingly.
 
 After the user disabled manually all unwanted extensions, the workspace should be configured as wanted, even after restarts/reboots the extensions will not get enabled automatically. (until you manually enable them again)
 

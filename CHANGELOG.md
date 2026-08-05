@@ -82,3 +82,20 @@ Fixes
 Fixes
 
 - Do not open the output channel automatically
+
+## [Unreleased]
+
+Feature
+
+- Added support for `recommendations`, including SemVer version ranges (#12).
+  Only handled within our own `.vscode/extensionsVersionCheck.json(c)` file, the `recommendations` of `.vscode/extensions.json` and of `***.code-workspace` files still belong to VSCode.
+
+Fixes
+
+- Invalid version ranges are now reported in the logs and ignored, instead of silently behaving like "no match"
+- Entries containing more than one `@` are no longer cut off
+- Configuration files are now merged in a defined order, so "last matching rule wins" is predictable
+
+Internal
+
+- Extracted the entry parsing and version comparison into testable helpers, including unit tests
