@@ -1,5 +1,5 @@
 import * as path from 'path';
-import * as Mocha from 'mocha';
+import Mocha from 'mocha';
 import { glob } from 'glob';
 
 export async function run(): Promise<void> {
@@ -9,7 +9,8 @@ export async function run(): Promise<void> {
 		color: true
 	});
 
-	const testsRoot = path.resolve(__dirname, '..');
+	// Only load integration tests from this folder; unit tests run separately via "npm run test:unit"
+	const testsRoot = __dirname;
 
 	const files = await glob('**/**.test.js', { cwd: testsRoot });
 
