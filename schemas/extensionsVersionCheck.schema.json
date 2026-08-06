@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Unwanted Extensions",
+  "markdownDescription": "Configuration for the [Unwanted Extensions](https://marketplace.visualstudio.com/items?itemName=Soulcode.vscode-unwanted-extensions) extension. Unlike `.vscode/extensions.json`, this file supports SemVer version ranges.",
+  "type": "object",
+  "allowComments": true,
+  "allowTrailingCommas": true,
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The URL of the schema used to validate this file."
+    },
+    "recommendations": {
+      "type": "array",
+      "markdownDescription": "⚠️ Not supported by the *Unwanted Extensions* extension, and version ranges are not supported here either. Define your `recommendations` in `.vscode/extensions.json` instead, which is handled by VS Code itself.",
+      "items": {
+        "$ref": "#/definitions/extensionEntry"
+      },
+      "uniqueItems": true
+    },
+    "unwantedRecommendations": {
+      "type": "array",
+      "markdownDescription": "Extensions which should be disabled for this workspace.\n\nUse the extension identifier `${publisher}.${name}`, optionally followed by `@` and a [SemVer range](https://github.com/npm/node-semver#ranges) to only warn about matching versions.\n\nExamples:\n\n* `octref.vetur` — any installed version\n* `formulahendry.auto-complete-tag@0.1.0` — exact version\n* `formulahendry.auto-complete-tag@<0.2.0` — everything below `0.2.0`\n* `formulahendry.auto-complete-tag@0.1 - 0.9` — hyphen range\n* `formulahendry.auto-complete-tag@^0.1.0` — caret range\n\nThe same extension may be listed multiple times with different version ranges. Only one notification per extension is shown.",
+      "items": {
+        "$ref": "#/definitions/extensionEntry"
+      },
+      "uniqueItems": true
+    }
+  },
+  "definitions": {
+    "extensionEntry": {
+      "type": "string",
+      "markdownDescription": "Extension identifier in the format `${publisher}.${name}`, optionally followed by `@` and a SemVer range. Example: `formulahendry.auto-complete-tag@<0.2.0`",
+      "pattern": "^[a-z0-9A-Z][a-z0-9-A-Z]*\\.[a-z0-9A-Z][a-z0-9-A-Z]*(@.+)?$",
+      "patternErrorMessage": "Expected format '${publisher}.${name}', optionally followed by '@' and a SemVer range. Example: 'formulahendry.auto-complete-tag@<0.2.0'.",
+      "defaultSnippets": [
+        {
+          "label": "Extension without version range",
+          "description": "Warn about the extension, no matter which version is installed",
+          "body": "${1:publisher}.${2:name}"
+        },
+        {
+          "label": "Extension with version range",
+          "description": "Warn only if the installed version matches the SemVer range",
+          "body": "${1:publisher}.${2:name}@${3:<1.0.0}"
+        }
+      ]
+    }
+  }
+}

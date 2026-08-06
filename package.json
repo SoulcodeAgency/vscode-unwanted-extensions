@@ -45,6 +45,16 @@
         "command": "vscode-unwanted-extensions.checkPackages",
         "title": "Check for unwanted extensions"
       }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": [
+          "**/.vscode/extensions*.json",
+          "**/.vscode/extensions*.jsonc",
+          "!**/.vscode/extensions.json"
+        ],
+        "url": "./schemas/extensionsVersionCheck.schema.json"
+      }
     ]
   },
   "scripts": {
