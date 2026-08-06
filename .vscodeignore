@@ -18,7 +18,12 @@ webpack.config.js
 exampleProject
 img
 *.md
+.github
+release-please-config.json
+.release-please-manifest.json
 
 # DO NOT IGNORE THESE FILES
 !README.md
+# Both registries render this as the extension's "Changelog" tab
+!CHANGELOG.md
 !dist/extension.js

@@ -10,6 +10,13 @@ Because of VSCode limitations, it's not possible to do it automatically, but we 
 
 More details can be read in this [👀 blog post](https://www.garaio.com/blog/vscode-extensions-unwanted-recommendations).
 
+## 📥 Installation
+
+* **VS Code** — [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=Soulcode.vscode-unwanted-extensions), or run `ext install Soulcode.vscode-unwanted-extensions`.
+* **Cursor, VSCodium, Windsurf, Gitpod, Theia** — [Open VSX Registry](https://open-vsx.org/extension/Soulcode/vscode-unwanted-extensions). These editors cannot use the Visual Studio Marketplace, so they install from Open VSX instead. Search for *Unwanted Extensions* in the built-in extension view.
+
+Both registries receive the same `.vsix` build from the same release.
+
 ## ↗️Successor
 
 [Unwanted extensions](https://marketplace.visualstudio.com/items?itemName=Soulcode.vscode-unwanted-extensions) is the continuation of the previous extension ~~[Unwanted Recommendations](https://marketplace.visualstudio.com/items?itemName=GARAIOAG.garaio-vscode-unwanted-recommendations)~~ which is not maintained anymore. It's just a new publisher, still the same maintainer.

@@ -4,7 +4,9 @@
   "description": "Warn developers about unwanted extensions",
   "icon": "icon.png",
   "version": "1.2.4",
+  "license": "MIT",
   "repository": {
+    "type": "git",
     "url": "https://github.com/SoulcodeAgency/vscode-unwanted-extensions"
   },
   "publisher": "Soulcode",
@@ -59,13 +61,15 @@
     "package:preRelease": "vsce package --pre-release",
     "publish": "vsce publish",
     "publish:preRelease": "vsce publish --pre-release",
+    "publish:openvsx": "ovsx publish",
+    "publish:openvsx:preRelease": "ovsx publish --pre-release",
     "vscode:prepublish": "npm run esbuild-base -- --minify",
     "esbuild-base": "esbuild ./src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
     "esbuild": "npm run esbuild-base -- --sourcemap",
     "esbuild-watch": "npm run esbuild-base -- --sourcemap --watch",
     "test-compile": "tsc -p ./",
-    "release": "npm run compile && npm run package && npm run publish",
-    "pre-release": "npm run compile && npm run package:preRelease && npm run publish:preRelease"
+    "release": "npm run compile && npm run package && npm run publish && npm run publish:openvsx",
+    "pre-release": "npm run compile && npm run package:preRelease && npm run publish:preRelease && npm run publish:openvsx:preRelease"
   },
   "devDependencies": {
     "@types/hjson": "2.4.6",
@@ -80,6 +84,7 @@
     "glob": "13.0.6",
     "jiti": "2.7.0",
     "mocha": "11.8.0",
+    "ovsx": "1.1.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.66.0"
   },
