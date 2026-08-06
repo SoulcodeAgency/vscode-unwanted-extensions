@@ -11,16 +11,45 @@ Both get the identical `.vsix` file, built once per release.
 
 ## Automatic — via `release-please` (preferred)
 
-1. Merge your work into `develop` with conventional-commit messages (`feat: …` / `fix: …` trigger a release; `chore:` / `docs:` / `test:` / `refactor:` don't).
-2. Merge `develop` into `main` when you want to ship.
-3. `release-please` opens (or amends) a Pull Request titled `chore(main): release <version>` containing the version bump (`package.json` + `package-lock.json`) and the `CHANGELOG.md` entry.
-4. **Before merging it**, push one commit onto the Release PR branch adding the matching entry to [`src/config/releaseMessages.conf.ts`](src/config/releaseMessages.conf.ts), keyed by the exact version in the PR title. This is the in-editor "what's new" popup — release-please cannot write it, and without it users see no update notice.
-5. Review and **merge the Release PR**. That creates the tag and the GitHub Release, and triggers the `publish` workflow: it packages the extension, publishes it to both registries and attaches the `.vsix` to the GitHub Release. Hands-off.
-6. Back-merge `main` into `develop` so the version bump and changelog travel back to the working branch.
+**Every cycle ships twice: a pre-release first, then the release.** Following
+[VERSIONING.md](VERSIONING.md), the pre-release takes the odd minor (`1.3.0`)
+and the release that follows it takes the even one (`1.4.0`). So each cycle
+produces **two Release PRs**, and each is labelled with the channel it will
+publish to:
 
-**Version numbers.** `release-please` is configured with `always-bump-patch`, so a release is always `1.2.4 → 1.2.5 → 1.2.6`. That is deliberate: [VERSIONING.md](VERSIONING.md) reserves odd minors (`1.3.x`) for pre-releases, and an automatic minor bump would land on one. To ship a real feature release, put `Release-As: 1.4.0` in a commit body and the next Release PR uses that version.
+| Release PR | Version | Label | What merging it does |
+| --- | --- | --- | --- |
+| 1st | odd minor, `1.3.0` | `pre-release` | publishes with `--pre-release` to both registries — only users who opted into pre-releases get it |
+| 2nd | even minor, `1.4.0` | `release` | publishes the stable version to both registries |
+
+Nothing anywhere asks you which channel a release is: the **version decides**.
+`publish.yml` reads the minor's parity out of `package.json` and adds
+`--pre-release` on odd. A mismatch between the number and the channel is
+therefore not possible.
+
+### The cycle
+
+1. Merge your work into `develop` with conventional-commit messages (`feat: …` / `fix: …` trigger a release; `chore:` / `docs:` / `test:` / `refactor:` don't).
+2. Merge `develop` into `main` when you want to ship. **Put `Release-As: 1.3.0` in a commit body** (next odd minor) — that opens the cycle. Without it the automation proposes a patch of the current even minor, which would be a release without a pre-release in front of it.
+3. `release-please` opens the **pre-release PR**, `chore(main): release 1.3.0`, labelled `pre-release`, containing the version bump (`package.json` + `package-lock.json`) and the `CHANGELOG.md` entry.
+4. **Before merging it**, push one commit onto the Release PR branch adding the matching entry to [`src/config/releaseMessages.conf.ts`](src/config/releaseMessages.conf.ts), keyed by the exact version in the PR title. This is the in-editor "what's new" popup — release-please cannot write it, and without it users see no update notice.
+5. Merge it. That tags, creates the GitHub Release, and publishes the pre-release to both registries.
+6. The **release PR** (`chore(main): release 1.4.0`, labelled `release`) is then opened **automatically** — the workflow pushes an empty commit carrying `Release-As: 1.4.0`, so you don't have to remember it. It sits there until you merge it.
+7. Soak the pre-release for as long as you want. When you're happy, repeat step 4 for `1.4.0` and merge the release PR. Same code, now published as the stable version.
+8. Back-merge `main` into `develop` so the version bumps and changelog travel back to the working branch.
+
+**Fixing something during the soak.** A `fix:` commit landing on `main` while
+the release PR is open is folded into that pending `1.4.0` — it does *not*
+automatically get its own pre-release. If you want to test the fix as a
+pre-release first, put `Release-As: 1.3.1` in its commit body; the later
+`Release-As` wins and the PR goes back to being a pre-release.
 
 If the publish workflow fails after a Release PR merge, re-run it from the Actions tab — `publish` → "Run workflow" → enter the tag, leaving `publish: true`. The re-run rebuilds, re-publishes and re-attaches the `.vsix` to the existing GitHub Release. Publishing a version a registry already has will fail; that is expected, and means the publish had in fact succeeded.
+
+**Branch protection.** Step 6 pushes that empty commit to `main` as
+`github-actions[bot]`. If `main` is protected, allow the Actions bot to push or
+the promotion step fails — the pre-release is out by then, and the release PR
+just has to be opened by hand with a `Release-As: 1.4.0` commit.
 
 ### One-time setup
 
@@ -77,4 +106,4 @@ Publish to the Marketplace as a pre-release: `npm run publish:preRelease`
 
 Publish to Open VSX as a pre-release: `npm run publish:openvsx:preRelease`
 
-A pre-release can also be shipped through CI: Actions → `publish` → "Run workflow", enter the tag and tick `prerelease`.
+A pre-release can also be shipped through CI: Actions → `publish` → "Run workflow" and enter the tag. There is no pre-release checkbox — the workflow reads the parity of the minor in the tagged `package.json`, so an odd-minor tag publishes as a pre-release on its own.

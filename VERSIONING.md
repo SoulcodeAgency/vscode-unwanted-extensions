@@ -20,16 +20,29 @@ Real releases should stick to **1.2** / **1.4** etc.
 
 ## How this interacts with `release-please`
 
-The automated release flow ([RELEASE.md](RELEASE.md)) cannot bump minors on its
-own without breaking the rule above — a `feat:` commit would take `1.2.4` to
-`1.3.0`, which is a pre-release number here. `release-please-config.json`
-therefore sets `"versioning": "always-bump-patch"`: automated releases only ever
-walk the patch digit of the current even minor (`1.2.4 → 1.2.5 → 1.2.6`).
-
-Moving to the next even minor is a deliberate act: put
+Every cycle ships **both** numbers, in this order:
 
 ```text
-Release-As: 1.4.0
+1.3.0   pre-release   (odd minor)   -> published with --pre-release
+1.4.0   release       (even minor)  -> published as the stable version
 ```
 
-in a commit body, and the next Release PR carries that version.
+So the automated flow ([RELEASE.md](RELEASE.md)) produces **two Release PRs per
+cycle**, each labelled `pre-release` or `release`. The version is the single
+source of truth for the channel: `publish.yml` derives `--pre-release` from the
+minor's parity, so the number and the channel cannot disagree.
+
+`release-please-config.json` sets `"versioning": "always-bump-patch"` so nothing
+crosses a minor boundary by itself — an automatic `feat:` bump would walk
+`1.2.4 → 1.3.0` and silently turn a release into a pre-release. Crossing is
+always deliberate, via a commit body footer:
+
+```text
+Release-As: 1.3.0
+```
+
+You write that once, to open a cycle. The promotion to `1.4.0` afterwards is
+pushed by the release workflow itself.
+
+Patch bumps stay inside their channel, which is what you want: `1.3.0 → 1.3.1`
+is another pre-release, `1.4.0 → 1.4.1` another release.

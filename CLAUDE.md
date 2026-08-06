@@ -65,7 +65,9 @@ VS Code Marketplace does not support semver prerelease tags. This repo uses: **o
 
 Releases are automated with `release-please` (`.github/workflows/release-please.yml`): a push to `main` opens a Release PR, merging it tags + creates the GitHub Release and triggers `.github/workflows/publish.yml`, which builds one `.vsix` and publishes it to **both** the Visual Studio Marketplace (`vsce`, secret `VSCE_PAT`) and the **Open VSX Registry** (`ovsx`, secret `OVSX_PAT` — the registry Cursor/VSCodium install from, see issue #18). `npm run release` / `npm run pre-release` remain as the local fallback and cover both registries too.
 
-Because of the odd/even rule, `release-please-config.json` uses `always-bump-patch`; a minor bump is requested explicitly with `Release-As: 1.4.0` in a commit body. Two things release-please cannot do for you: the entry in `src/config/releaseMessages.conf.ts` (keyed by exact version, drives the in-editor update popup) has to be committed onto the Release PR branch before merging it, and `main` has to be back-merged into `develop` afterwards.
+**Every cycle ships twice — two Release PRs:** the odd-minor pre-release (`1.3.0`, labelled `pre-release`) and then the even-minor release (`1.4.0`, labelled `release`). The channel is never an input anywhere: `publish.yml` derives `--pre-release` from the parity of the minor in `package.json`, so the number and the channel cannot disagree. `release-please-config.json` uses `always-bump-patch` so nothing crosses a minor boundary by itself; you open a cycle with `Release-As: 1.3.0` in a commit body, and the `promote` job pushes the `Release-As: 1.4.0` commit for the second PR by itself. The Release PR is labelled rather than renamed because release-please parses its own PR title to recover the version on merge (`.github/scripts/label-release-pr.sh`).
+
+Two things release-please cannot do for you: the entry in `src/config/releaseMessages.conf.ts` (keyed by exact version, drives the in-editor update popup) has to be committed onto the Release PR branch before merging it, and `main` has to be back-merged into `develop` afterwards.
 
 ## Conventions
 

@@ -20,11 +20,6 @@ on:
         required: false
         type: boolean
         default: true
-      prerelease:
-        description: Publish as a VS Code pre-release (odd minor, see VERSIONING.md).
-        required: false
-        type: boolean
-        default: false
   # Still useful for releases published by a human in the GitHub UI, which do
   # emit the event.
   release:
@@ -32,17 +27,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag or ref to (re)publish (e.g. v1.2.5, or main). Must exist on the remote.
+        description: Tag or ref to (re)publish (e.g. v1.3.0, or main). Must exist on the remote.
         required: true
         type: string
       publish:
         description: Actually publish to the registries (vs build-only smoke test)?
         type: boolean
         default: true
-      prerelease:
-        description: Publish as a VS Code pre-release (odd minor, see VERSIONING.md).
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -76,6 +67,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The version decides the channel - there is no input to get wrong.
+      # VERSIONING.md: odd minor (1.3.x) = pre-release, even minor (1.4.x) =
+      # release. Every cycle ships both, so this runs twice per feature: once
+      # for the odd pre-release, once for the even release.
+      - name: Determine release channel
+        id: channel
+        run: |
+          version=$(node -p "require('./package.json').version")
+          minor=$(echo "$version" | cut -d. -f2)
+          if [ $((minor % 2)) -eq 1 ]; then
+            prerelease=true
+            channel=pre-release
+          else
+            prerelease=false
+            channel=release
+          fi
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "Version $version (minor $minor) -> $channel"
+
       # vsce runs `vscode:prepublish` itself, which produces the minified
       # dist/extension.js bundle that `main` points at. (.npmrc sets
       # ignore-scripts=true, which disables npm pre/post hooks but not
@@ -83,7 +94,7 @@ jobs:
       - name: Package extension
         id: package
         run: |
-          if [ "${{ inputs.prerelease }}" = "true" ]; then
+          if [ "$PRERELEASE" = "true" ]; then
             npm run package:preRelease
           else
             npm run package
@@ -91,11 +102,13 @@ jobs:
           vsix=$(ls -1 ./*.vsix | head -n 1)
           echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
           echo "Packaged $vsix"
+        env:
+          PRERELEASE: ${{ steps.channel.outputs.prerelease }}
 
       - name: Publish to Visual Studio Marketplace
         if: env.SHOULD_PUBLISH == 'true'
         run: |
-          npx vsce publish --packagePath "$VSIX" ${{ inputs.prerelease && '--pre-release' || '' }}
+          npx vsce publish --packagePath "$VSIX" ${{ steps.channel.outputs.prerelease == 'true' && '--pre-release' || '' }}
         env:
           VSIX: ${{ steps.package.outputs.vsix }}
 
@@ -110,7 +123,7 @@ jobs:
             echo "::warning::OVSX_PAT is not set - skipping the Open VSX publish. Cursor/VSCodium users will not get this version. See RELEASE.md -> One-time setup."
             exit 0
           fi
-          npx ovsx publish "$VSIX" ${{ inputs.prerelease && '--pre-release' || '' }}
+          npx ovsx publish "$VSIX" ${{ steps.channel.outputs.prerelease == 'true' && '--pre-release' || '' }}
         env:
           VSIX: ${{ steps.package.outputs.vsix }}
 

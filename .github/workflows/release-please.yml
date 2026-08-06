@@ -17,6 +17,8 @@ permissions:
   pull-requests: write
   # Needed to approve / dispatch the Release PR's parked CI run, see below.
   actions: write
+  # Labels live on the issues API, and the Release PR gets a channel label.
+  issues: write
 
 jobs:
   release-please:
@@ -25,12 +27,25 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      # release-please itself works over the API and needs no checkout; this is
+      # here for the channel-labelling script below.
+      - uses: actions/checkout@v4
+
       - uses: googleapis/release-please-action@v5
         id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Says on the Release PR which of the cycle's two shipments it is - the
+      # odd-minor pre-release or the even-minor release. See the script header
+      # for why this labels instead of renaming the PR.
+      - name: Label the Release PR with its channel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: .github/scripts/label-release-pr.sh
 
       # Make sure the Release PR actually carries a build check.
       #
@@ -108,3 +123,66 @@ jobs:
       tag: ${{ needs.release-please.outputs.tag_name }}
       publish: true
     secrets: inherit
+
+  # The second half of the cycle. A pre-release that has shipped is followed by
+  # the identical code going out as a real release, so once the odd-minor
+  # version is published this opens the even-minor Release PR for it without
+  # anyone having to remember the Release-As footer. Merge it when the
+  # pre-release has soaked long enough; until then it just sits there.
+  #
+  # Nothing to do after an even-minor release: that closes the cycle, and the
+  # next one starts from real work (see RELEASE.md).
+  promote:
+    needs: [release-please, publish]
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Queue the release that follows this pre-release
+        id: promote
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          version="${TAG#v}"
+          major=$(echo "$version" | cut -d. -f1)
+          minor=$(echo "$version" | cut -d. -f2)
+
+          if [ $((minor % 2)) -eq 0 ]; then
+            echo "$version is an even-minor release - the cycle is complete, nothing to queue."
+            exit 0
+          fi
+
+          next="$major.$((minor + 1)).0"
+          echo "Pre-release $version shipped; queueing release $next."
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Empty commit: the code is already on main, this only carries the
+          # Release-As footer that tells release-please which version to propose.
+          # `chore:` keeps it out of the changelog.
+          git commit --allow-empty \
+            -m "chore: promote $version to release $next" \
+            -m "Release-As: $next"
+          git push origin main
+          echo "promoted=true" >> "$GITHUB_OUTPUT"
+
+      # A push made with GITHUB_TOKEN does not start a new workflow run, so the
+      # release-please job would never see the commit above. Run it right here
+      # instead - the action reads repository state, it does not need the event.
+      - uses: googleapis/release-please-action@v5
+        if: steps.promote.outputs.promoted == 'true'
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Label the queued Release PR
+        if: steps.promote.outputs.promoted == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: .github/scripts/label-release-pr.sh
