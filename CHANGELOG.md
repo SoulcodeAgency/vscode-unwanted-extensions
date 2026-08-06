@@ -82,3 +82,15 @@ Fixes
 Fixes
 
 - Do not open the output channel automatically
+
+## [Unreleased]
+
+Feature
+
+- Added setting `unwantedExtensions.recursiveSearch` to limit the search for configuration files to the workspace folder roots (default stays recursive)
+- Added setting `unwantedExtensions.excludePattern` to define which folders are skipped during the recursive search
+
+Other
+
+- Log which search mode is used when looking for configuration files
+- README updated

@@ -45,7 +45,24 @@
         "command": "vscode-unwanted-extensions.checkPackages",
         "title": "Check for unwanted extensions"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Unwanted Extensions",
+      "properties": {
+        "unwantedExtensions.recursiveSearch": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "markdownDescription": "Search for extension configuration files in all subfolders of the workspace. When disabled, only the `.vscode` folder at the root of each workspace folder is used, which matches how VS Code itself resolves `.vscode/extensions.json`."
+        },
+        "unwantedExtensions.excludePattern": {
+          "type": "string",
+          "default": "**/node_modules/**",
+          "scope": "window",
+          "markdownDescription": "Glob pattern of folders to skip while searching for extension configuration files. Only applies when `#unwantedExtensions.recursiveSearch#` is enabled. Example to also skip vendored code: `{**/node_modules/**,**/vendor/**}`"
+        }
+      }
+    }
   },
   "scripts": {
     "compile": "tsc -p ./",
