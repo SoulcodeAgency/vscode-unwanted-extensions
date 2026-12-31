@@ -88,3 +88,7 @@ Fixes
 Feature
 
 - Added a JSON schema for the `.vscode/extensions*.json(c)` configuration files, providing validation, autocompletion and hover documentation (#5)
+
+Internal
+
+- Updated `semver` to 7.8.6 (fixes a ReDoS in range parsing, GHSA-rfgr-cjwv-66j6) and all development dependencies

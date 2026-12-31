@@ -39,7 +39,7 @@ The integration tests rely on `exampleProject/` fixtures — the built-ins `vsco
 
 `engines.vscode` and `@types/vscode` are deliberately pinned to `1.74.0` (see commit 2e2ef75). This keeps the extension installable on old VS Code versions. **Never bump these two** during dependency updates. Everything else may be updated. Rule: `@types/vscode` must never exceed `engines.vscode`.
 
-Other known update ceilings (re-check before bumping): `typescript` must satisfy typescript-eslint's peer range (currently `<6.1`); runtime deps (`hjson`, `semver`) must keep supporting Node 16, the runtime of VS Code 1.74. The npm `overrides` block pins vulnerable transitive deps of mocha (`diff`, `serialize-javascript`) — drop it once mocha ships fixed versions.
+Other known update ceilings (re-check before bumping): `typescript` must satisfy typescript-eslint's peer range (currently `<6.1`); runtime deps (`hjson`, `semver`) must keep supporting Node 16, the runtime of VS Code 1.74. The npm `overrides` block lifts `minimatch` (required as `^10` by mocha and `@vscode/vsce`) and mocha's `glob` to patched majors — drop it once both ship fixed ranges. Development needs Node `>=24.5` (required by `@vscode/test-electron` 4; CI runs Node 24).
 
 ## Architecture
 
